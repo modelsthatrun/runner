@@ -17,6 +17,13 @@ RUNS = 3
 # batch on the reference machine. Honest spreads were 0.2-6.8% (8.5% once), and 45% when the machine
 # changed state in the middle of a run.
 MAX_SPREAD = 0.10
+# glibc settings for the worker of an image model's GPU row: check, run and profile (docs/protocol.md, "Latency").
+# With glibc's defaults, a call's temporary buffers either reused pages the heap already held or extended the heap and
+# were trimmed off again when freed, depending on how the heap was laid out while the model loaded. So a process settled
+# at one of two levels: on the reference machine 1,200-3,100 page faults and about 2 ms more per call in the slow one.
+# The mmap threshold is fixed at 32 MiB, the most glibc's own dynamic threshold reaches on 64-bit Linux, and trimming
+# starts only past 256 MiB free at the top of the heap, so the heap keeps what a call has touched.
+GPU_IMAGE_MALLOC_ENV = {"MALLOC_MMAP_THRESHOLD_": "33554432", "MALLOC_TRIM_THRESHOLD_": "268435456"}
 
 # `mtr check`: enough calls to see that the adapter works, not a measurement.
 CHECK_WARMUP = 3

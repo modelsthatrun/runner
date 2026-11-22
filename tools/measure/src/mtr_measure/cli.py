@@ -115,13 +115,23 @@ def default_inputs(model_dir: Path, timed: bool) -> list[Path]:
     return [timing.any_image()]
 
 
+def worker_env(spec: dict, gpu_index: int, module: str) -> dict:
+    """The worker's environment. An image model's GPU row also gets the protocol's glibc settings
+    (protocol.GPU_IMAGE_MALLOC_ENV); image generation, language models and CPU rows keep glibc's defaults."""
+    env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": str(gpu_index)}
+    if (module in ("mtr_measure.worker", "mtr_measure.profile") and not runtimes.is_cpu(spec.get("runtime", runtimes.DEFAULT))
+            and ad.kind_of_file(Path(spec["adapter"])) == "image"):
+        env.update(protocol.GPU_IMAGE_MALLOC_ENV)
+    return env
+
+
 def spawn_worker(spec: dict, gpu: Gpu, poll_ms: float, gpu_index: int, module: str = "mtr_measure.worker") -> tuple[dict, object]:
     """Start the worker with `spec`, polling device memory while it runs. Returns its result and the samples.
     Image models run in worker.py, language models in llm.py."""
     with tempfile.TemporaryDirectory(prefix="mtr-measure-") as tmp:
         spec_path, result_path = Path(tmp) / "spec.json", Path(tmp) / "result.json"
         spec_path.write_text(json.dumps({**spec, "result": str(result_path)}))
-        env = {**os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": str(gpu_index)}
+        env = worker_env(spec, gpu_index, module)
         poller = Poller(gpu, poll_ms)
         poller.start()
         proc = subprocess.run([sys.executable, "-m", module, str(spec_path)], env=env)
@@ -284,7 +294,8 @@ def cmd_check(argv: list[str], log: Log) -> int:
             log(line)
         log(f"package: {worker['env']['package']}, precision {worker['precision']}, input {worker['input']}, load {worker['load_s']:.1f} s")
         log(f"output of predict(): {worker['output']}")
-        log(f"approximate: {approx_ms} ms per call, {approx_vram} MiB of GPU memory (not measurements: other programs share the GPU)")
+        faults = f", {worker['faults_per_call']:g} page faults per call" if "faults_per_call" in worker else ""
+        log(f"approximate: {approx_ms} ms per call{faults}, {approx_vram} MiB of GPU memory (not measurements: other programs share the GPU)")
         if gen:
             g = worker["generation"]
             log(f"generation: {g['steps']} steps, guidance {g['guidance']:g}, {g['scheduler']}, seed {g['seed']} on {g['generator']}")
@@ -424,7 +435,8 @@ def cmd_run(argv: list[str], log: Log) -> int:
                         if not args.force:
                             raise MeasureError(post.codes[0], post.errors[0])
                     s = summarize(worker, before.median_bytes, during.peak_bytes)
-                    log(f"run {i + 1}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f", load {worker['load_s']:.1f} s, other cpu {cpu_run:.1%}")
+                    faults = f", page faults per call {worker['faults_per_call']:g}" if "faults_per_call" in worker else ""
+                    log(f"run {i + 1}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f", load {worker['load_s']:.1f} s, other cpu {cpu_run:.1%}{faults}")
                     if "times_ms" in worker:
                         log(f"run {i + 1} timed iterations (ms): " + " ".join(f"{t:.3f}" for t in worker["times_ms"]), echo=False)
                     else:

@@ -270,3 +270,32 @@ def test_cpu_window_leaves_out_its_own_time(monkeypatch):
     monkeypatch.setattr(cpu, "machine", lambda: next(stats))
     monkeypatch.setattr(cpu, "own_ticks", lambda: next(own))
     assert cpu.Window().start().others() == pytest.approx(400 / 1600)
+
+
+def test_worker_env_sets_glibc_settings_only_for_image_gpu_rows(tmp_path: Path, monkeypatch):
+    from mtr_measure import cli
+
+    for k in protocol.GPU_IMAGE_MALLOC_ENV:
+        monkeypatch.delenv(k, raising=False)
+    image = tmp_path / "image.py"
+    image.write_text('TASK = "object-detection"\n')
+    gen = tmp_path / "gen.py"
+    gen.write_text('KIND = "generation"\nTASK = "text-to-image"\n')
+    cases = [
+        ("mtr_measure.worker", image, None, True),
+        ("mtr_measure.worker", image, "pytorch-cuda", True),
+        ("mtr_measure.worker", image, "tensorrt", True),
+        ("mtr_measure.profile", image, None, True),
+        ("mtr_measure.worker", image, "pytorch-cpu", False),
+        ("mtr_measure.worker", image, "onnxruntime-cpu", False),
+        ("mtr_measure.worker", gen, None, False),
+        ("mtr_measure.llm", image, None, False),
+    ]
+    for module, adapter, runtime, expected in cases:
+        spec = {"adapter": str(adapter), **({"runtime": runtime} if runtime else {})}
+        env = cli.worker_env(spec, 1, module)
+        assert env["CUDA_VISIBLE_DEVICES"] == "1" and env["CUDA_DEVICE_ORDER"] == "PCI_BUS_ID"
+        assert all((env.get(k) == v) is expected for k, v in protocol.GPU_IMAGE_MALLOC_ENV.items()), (module, runtime)
+    # Both are set: the trim setting alone also freezes the mmap threshold at glibc's 128 KiB default, and then every
+    # large buffer is mapped and unmapped on every call (tried: six pairs and about 6,000 page faults per call).
+    assert set(protocol.GPU_IMAGE_MALLOC_ENV) == {"MALLOC_MMAP_THRESHOLD_", "MALLOC_TRIM_THRESHOLD_"}

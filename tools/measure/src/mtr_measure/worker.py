@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import platform
+import resource
 import sys
 import time
 import traceback
@@ -208,6 +209,9 @@ def run(spec: dict) -> dict:
     # A CPU row's timed calls also last at least timed_min_s, so a fast model's median covers its slow stretches too.
     timed_min_s = float(spec.get("timed_min_s", 0))
     timed_start = time.perf_counter()
+    # Minor page faults of the whole process over the timed calls, for the log (docs/protocol.md, "Latency"): a call
+    # that extends and trims the heap faults its pages back in every time.
+    faults_start = resource.getrusage(resource.RUSAGE_SELF).ru_minflt
     n = 0
     while n < int(spec["timed"]) or time.perf_counter() - timed_start < timed_min_s:
         beat("timed", n)
@@ -217,6 +221,7 @@ def run(spec: dict) -> dict:
         sync()
         times_ms.append((time.perf_counter() - t0) * 1000)
         n += 1
+    faults_per_call = (resource.getrusage(resource.RUSAGE_SELF).ru_minflt - faults_start) / n
 
     result = {
         "precision": precision,
@@ -224,6 +229,7 @@ def run(spec: dict) -> dict:
         "input": ad.input_size(a, size, x, runtime),
         "latency_scope": ad.latency_scope(a),
         "times_ms": times_ms,
+        "faults_per_call": round(faults_per_call, 1),
         "warmup": warmup_done,
         "torch_max_reserved_bytes": None if cpu else int(torch.cuda.max_memory_reserved()),
         "weights": [str(Path(p).resolve()) for p in a.weight_files(size)],

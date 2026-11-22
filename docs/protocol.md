@@ -57,6 +57,13 @@ An image model can also have a TensorRT row: the same checkpoint, run as an engi
   - The record's median and p90 are the medians of the three runs' values, and `runs` keeps each run's numbers.
   - Separate processes catch what changes between processes: kernel selection, memory layout and clock state.
   - `runs/<size>.times.json` keeps every timed call of every run, so anyone can recompute the record's numbers.
+- **The memory allocator.** GPU rows of image models (`pytorch-cuda` and `tensorrt`) run their worker, for checks, timed runs and profiles, with two glibc settings: `MALLOC_MMAP_THRESHOLD_=33554432` (32 MiB, the most glibc's own dynamic threshold reaches on 64-bit Linux) and `MALLOC_TRIM_THRESHOLD_=268435456`. So the heap keeps the pages a call has touched.
+  - **Why.** With glibc's defaults, a call's temporary buffers (a resized image, a full-size output copied back from the GPU) either fit in memory the heap already holds, or extend the heap and are trimmed off again when they are freed, every call. Which of the two happens depends on how the heap was laid out while the model loaded, so a process settles at one of two levels, mostly for its whole life.
+  - **How large.** On the reference machine the slow level made 1,200–3,100 page faults per call and took about 2 ms more per call: Depth Anything V2 Metric small ran 18 or 20–21 ms, YOLO12 n's TensorRT engine 6 or 8 ms. Under `strace` the slow processes grew and trimmed the main heap with `brk` on every call, and the fast ones didn't. Three runs could land on either level, so the spread limit refused many such rows, and one that passed could hold either.
+  - **With the two settings** every process tried ran at the faster level with no page faults. A process on glibc's defaults may run about 2 ms slower per call some of the time.
+  - **Both are needed.** The trim setting alone also fixes the mmap threshold at glibc's 128 KiB default, and every large buffer is then mapped and unmapped on every call: about 6,000 page faults per call when tried.
+  - **What it covers.** Records taken with an older tool commit ran with glibc's defaults. Image generation and language models keep the defaults: their calls take seconds, or run in llama.cpp. CPU rows keep them too: these settings weren't tried on them, and keeping one rule keeps every CPU row comparable with the others.
+  - **The log.** Each run's line in the log reports page faults per timed call.
 - **The spread limit.** If the three medians spread by more than `MAX_SPREAD` ((max − min) / median), no record is written (`VARIANCE`). The limit is 10%. Honest spreads are 0.2–6.8% on the reference machine, so speed differences under 10% between models may be noise.
 
 ## VRAM
