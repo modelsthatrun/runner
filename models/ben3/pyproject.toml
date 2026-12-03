@@ -1,0 +1,19 @@
+# The model's uv environment. Pin the official package and torch at the versions you run,
+# and commit uv.lock next to this file, so the run can be repeated.
+[project]
+name = "mtr-model-ben3"  # mtr-model-<id>
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = [
+  "mtr-measure",
+  # The repository's requirements.txt: torch>=2.1, transformers>=4.56.0, huggingface-hub, numpy, Pillow, opencv-python.
+  "transformers==4.57.1",  # 5.x renames DINOv3ViTModel's layers (encoder.model.layer), so ben3.pth no longer loads
+  "opencv-python",
+  "torch==2.14.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }
