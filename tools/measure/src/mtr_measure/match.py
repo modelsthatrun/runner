@@ -7,6 +7,10 @@ its own next to it, and compare() reads both. Nothing here needs the GPU, so a C
 The tolerances are fixed per runtime. pytorch-cpu runs the same code in fp32 instead of fp16, so its outputs should
 nearly coincide. onnxruntime-cpu runs the authors' ONNX inference code, whose pre-processing may differ from the
 PyTorch code's (a letterbox instead of a stretch), so it gets looser ones.
+
+Depth maps are correlated as log depth. A relative error then weighs the same near and far, as median_rel_error does,
+and a map whose far pixels run toward infinity, such as sky drawn as one over an inverse depth near zero, can't swing
+the correlation with a few pixels. An inverse map compares the same way, since its log is the depth's log negated.
 """
 
 from __future__ import annotations
@@ -28,14 +32,14 @@ TOLERANCES: dict[str, dict[str, dict[str, float]]] = {
         "masks": {"recall": 0.9, "precision": 0.9, "mean_iou": 0.85, "median_score_diff": 0.05},
         "keypoints": {"recall": 0.9, "precision": 0.9, "mean_point_error": 0.02, "median_score_diff": 0.05},
         "alpha": {"mean_abs_diff": 0.01, "iou_at_half": 0.98},
-        "depth": {"pearson": 0.995, "median_rel_error": 0.02},
+        "depth": {"log_pearson": 0.995, "median_rel_error": 0.02},
     },
     "onnxruntime-cpu": {
         "boxes": {"recall": 0.75, "precision": 0.75, "mean_iou": 0.7, "median_score_diff": 0.15},
         "masks": {"recall": 0.75, "precision": 0.75, "mean_iou": 0.7, "median_score_diff": 0.15},
         "keypoints": {"recall": 0.75, "precision": 0.75, "mean_point_error": 0.05, "median_score_diff": 0.15},
         "alpha": {"mean_abs_diff": 0.03, "iou_at_half": 0.95},
-        "depth": {"pearson": 0.98, "median_rel_error": 0.05},
+        "depth": {"log_pearson": 0.98, "median_rel_error": 0.05},
     },
 }
 # Metrics where a smaller value is better; for the others, larger is.
@@ -193,9 +197,13 @@ def metrics(ref: dict, got: dict) -> tuple[str, dict[str, float]]:
         if ok.sum() < 2:
             raise MatchError("The depth maps have no finite values to compare")
         a, b = a[ok], b[ok]
-        pearson = float(np.corrcoef(a, b)[0, 1]) if a.std() and b.std() else 0.0
+        pos = (a > 0) & (b > 0)
+        if pos.sum() < 2:
+            raise MatchError("The depth maps have no positive values to compare as log depth")
+        la, lb = np.log(a[pos]), np.log(b[pos])
+        pearson = float(np.corrcoef(la, lb)[0, 1]) if la.std() and lb.std() else 0.0
         rel = np.abs(a - b) / np.maximum(np.abs(a), 1e-6)
-        return kind, {"pearson": round(pearson, 5), "median_rel_error": round(float(np.median(rel)), 5)}
+        return kind, {"log_pearson": round(pearson, 5), "median_rel_error": round(float(np.median(rel)), 5)}
     raise MatchError(f"No comparison for {kind} outputs yet")
 
 

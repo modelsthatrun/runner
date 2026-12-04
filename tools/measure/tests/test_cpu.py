@@ -115,6 +115,14 @@ def test_maps_and_masks_match(tmp_path):
     d = np.linspace(1, 5, 40 * 60, dtype=np.float32).reshape(40, 60)
     assert compare(tmp_path, predictions.Depth(d), predictions.Depth(d * 1.001), "depth-estimation")["passed"]
     assert not compare(tmp_path, predictions.Depth(d), predictions.Depth(d[::-1].copy()), "depth-estimation")["passed"]
+    # Sky as one over an inverse depth near zero: five pixels a few thousand km away, each drawn at a different distance
+    # on the CPU, match as log depth. As raw depth they set the correlation, about 0.81.
+    sky, sky_cpu = d.copy(), d * 1.001
+    sky[0, :5], sky_cpu[0, :5] = 1e6, [3e5, 6e5, 1e6, 2e6, 3e6]
+    far = compare(tmp_path, predictions.Depth(sky), predictions.Depth(sky_cpu), "depth-estimation")
+    assert far["passed"] and far["metrics"]["log_pearson"] >= 0.995
+    assert float(np.corrcoef(sky.ravel(), sky_cpu.ravel())[0, 1]) < 0.9
+    assert compare(tmp_path, predictions.Depth(1 / d, inverse=True), predictions.Depth(1 / (d * 1.001), inverse=True), "depth-estimation")["passed"]
     m = np.zeros((1, 40, 60), bool)
     m[0, 5:30, 5:30] = True
     ok = compare(tmp_path, predictions.Masks(m, ["dog"], np.array([0.9])), predictions.Masks(m, ["dog"], np.array([0.88])), "instance-segmentation")
