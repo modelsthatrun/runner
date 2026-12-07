@@ -21,7 +21,7 @@ project = ""
 # The code license is the inference code that ran: the pinned llama.cpp build.
 [code_license]
 spdx = "MIT"
-source = "https://github.com/ggml-org/llama.cpp/blob/b11669/LICENSE"
+source = "https://github.com/ggml-org/llama.cpp/blob/b12977/LICENSE"
 checked = ""  # YYYY-MM-DD, after reading it
 
 # Repeat this table once per GGUF file (size), as in adapter.py's SIZES.

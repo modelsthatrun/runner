@@ -24,12 +24,12 @@ from .errors import MeasureError
 
 LLAMA_CPP = {
     "name": "llama.cpp",
-    "release": "v0.7.0",  # released 2026-10-15; its nightly-tag.txt names the build below
-    "build": "b11669",
+    "release": "v1.1.1",  # released 2026-12-04; its nightly-tag.txt names the build below
+    "build": "b12977",
 }
-SOURCE_URL = "https://github.com/ggml-org/llama.cpp/archive/refs/tags/b11669.tar.gz"
-SOURCE_BYTES = 38_185_755
-SOURCE_SHA256 = "e06ba4fa263e30fdb9f0e65f00a8965202ddaa0c51f548a67e1f9b2164d04efc"
+SOURCE_URL = "https://github.com/ggml-org/llama.cpp/archive/refs/tags/b12977.tar.gz"
+SOURCE_BYTES = 40_271_096
+SOURCE_SHA256 = "1c4ba891dd2411e1f09cf1b3c914439a272a0aaffd13f7314a1e1aea1b1e2f8d"
 # Only the server and the bench are built, for one GPU architecture (arch()).
 CMAKE_FLAGS = [
     "-DGGML_CUDA=ON",

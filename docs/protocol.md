@@ -98,7 +98,7 @@ Records never carry a host name, a user name or a path.
 
 ## Language models
 
-- **Engine.** One pinned llama.cpp build runs every language model: release v0.7.0, build b11669 (`engine.py`).
+- **Engine.** One pinned llama.cpp build runs every language model: release v1.1.1, build b12977 (`engine.py`). Changing it means measuring every language model again.
   - The official prebuilt Linux binaries need glibc 2.38, so the tool builds the pinned source once with the local CUDA toolkit (`nvcc`), for the local GPU's architecture only.
   - The build goes into `~/.cache/modelsthatrun/engines/` and takes a few minutes.
   - Records carry the build and the binary's sha256.
