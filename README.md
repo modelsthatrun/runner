@@ -107,7 +107,7 @@ Results land in `models/<id>/runs/<size>.json`, with `<size>.times.json` (every 
 | **Image matting** | `birefnet` (6) · `ben2` (1) · `ben3` (1) |
 | **Depth estimation** | `moge-3` (2) · `moge-2` (3) · `depth-pro-2` (4) · `depth-anything-v2` (3) · `depth-anything-v2-metric` (6) · `depth-anything-3` (2) · `depth-anything-3-mono` (1) · `depth-anything-3-metric` (1) · `yolo26-depth` (5) |
 | **Pose estimation** | `yolo26-pose` (5) · `yolo11-pose` (5) · `yolov8-pose` (5) · `gtr-pose` (4) · `rf-detr-keypoint` (1) · `detrpose` (5) |
-| **Chat** (GGUF via llama.cpp) | `qwen3` (2) · `qwen3-5` (1) · `qwen3-8` (1) · `gemma-4` (2) |
+| **Chat** (GGUF via llama.cpp) | `qwen3` (2) · `qwen3-5` (1) · `qwen3-8` (1) · `qwen4` (1) · `gemma-4` (2) |
 | **Text-to-image** | `flux-2-klein` (1) · `z-image` (1) · `sdxl` (1) |
 
 `./mtr models` lists the sizes and each model's CUDA version, and marks the ones your driver can't run. To add a model, see [Adding a model](#adding-a-model).
