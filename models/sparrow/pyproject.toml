@@ -1,0 +1,18 @@
+# The model's uv environment: the official package from PyPI, with torch pinned. torch's Linux builds bring triton,
+# which the package's fused GPU kernels need.
+[project]
+name = "mtr-model-sparrow"
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = [
+  "mtr-measure",
+  "sparrow-vision==1.2.0",
+  "torch==2.14.1",
+  "torchvision==0.29.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }

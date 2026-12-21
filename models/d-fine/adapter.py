@@ -4,8 +4,10 @@ D-FINE has no package. The adapter runs a pinned checkout of the official reposi
 tools/inference/torch_inf.py does: the config's model and postprocessor in deploy mode, the image
 resized to 640x640 with torchvision, and the top 300 boxes back in the input image's pixels. That
 script and the repository's COCO evaluation run in fp32; FP16 exists only through TensorRT, so
-PRECISIONS is fp32. Only the COCO-trained checkpoints are listed: the README says the Objects365
-ones may be bound by the Objects365 dataset terms.
+PRECISIONS is fp32. The `-o365` sizes are the README's "Objects365+COCO" checkpoints: pretrained on
+Objects365, then fine-tuned on COCO, so they detect the same 80 classes. The README says they "may be
+subject to the Objects365 dataset terms and should not be assumed to be commercially cleared under the
+D-FINE license". For L it links the `_e25` file. Its Objects365-only checkpoints, with 365 classes, are left out.
 
 Its TensorRT row follows the README's "Deployment" steps: tools/deployment/export_onnx.py on the
 released checkpoint, then `trtexec --onnx=model.onnx --saveEngine=model.engine --fp16`, which the tool
@@ -37,8 +39,21 @@ WEIGHTS = weights_dir("d-fine")
 REPO = WEIGHTS / "D-FINE"
 RELEASE = "https://github.com/Peterande/storage/releases/download/dfinev1.0"
 
+# The README's model zoo: config under configs/dfine/ and release file per size.
+CKPT = {
+    "n": ("dfine_hgnetv2_n_coco.yml", "dfine_n_coco.pth"),
+    "s": ("dfine_hgnetv2_s_coco.yml", "dfine_s_coco.pth"),
+    "m": ("dfine_hgnetv2_m_coco.yml", "dfine_m_coco.pth"),
+    "l": ("dfine_hgnetv2_l_coco.yml", "dfine_l_coco.pth"),
+    "x": ("dfine_hgnetv2_x_coco.yml", "dfine_x_coco.pth"),
+    "s-o365": ("objects365/dfine_hgnetv2_s_obj2coco.yml", "dfine_s_obj2coco.pth"),
+    "m-o365": ("objects365/dfine_hgnetv2_m_obj2coco.yml", "dfine_m_obj2coco.pth"),
+    "l-o365": ("objects365/dfine_hgnetv2_l_obj2coco.yml", "dfine_l_obj2coco_e25.pth"),
+    "x-o365": ("objects365/dfine_hgnetv2_x_obj2coco.yml", "dfine_x_obj2coco.pth"),
+}
+
 TASK = "object-detection"
-SIZES = ["n", "s", "m", "l", "x"]
+SIZES = list(CKPT)
 PRECISIONS = ["fp32"]
 INPUT = {s: "640x640" for s in SIZES}
 # The README's display threshold in tools/inference/torch_inf.py.
@@ -69,7 +84,7 @@ def load(size, precision):
     from src.core import YAMLConfig
 
     ckpt = checkpoint_file(size)
-    cfg = YAMLConfig(str(REPO / "configs" / "dfine" / f"dfine_hgnetv2_{size}_coco.yml"), resume=str(ckpt))
+    cfg = YAMLConfig(str(REPO / "configs" / "dfine" / CKPT[size][0]), resume=str(ckpt))
     if "HGNetv2" in cfg.yaml_cfg:
         cfg.yaml_cfg["HGNetv2"]["pretrained"] = False
     checkpoint = torch.load(ckpt, map_location="cpu")
@@ -108,7 +123,7 @@ def export_onnx(size, out):
     ckpt = checkpoint_file(size)
     link = Path(out) / ckpt.name
     link.symlink_to(ckpt)
-    args = ["--check", "-c", f"configs/dfine/dfine_hgnetv2_{size}_coco.yml", "-r", ckpt.name]
+    args = ["--check", "-c", f"configs/dfine/{CKPT[size][0]}", "-r", ckpt.name]
     subprocess.run([sys.executable, "tools/deployment/export_onnx.py", *args[:-1], str(link)], cwd=REPO, check=True)
     return {"onnx": link.with_suffix(".onnx"), "exporter": f"Peterande/D-FINE@{COMMIT} tools/deployment/export_onnx.py", "args": args}
 
@@ -229,7 +244,7 @@ def predict(m, x):
 
 
 def weight_files(size):
-    return [WEIGHTS / f"dfine_{size}_coco.pth"]
+    return [WEIGHTS / CKPT[size][1]]
 
 
 def to_prediction(m, x, out):
