@@ -1,0 +1,20 @@
+# The model's uv environment. LoopDVR has no package: the adapter runs a pinned checkout of the repository. These are
+# what its inference code imports, from its requirements.txt. That file pins torch 2.6.0, and the README's own timings
+# ran on 2.11.0; this pins a current torch.
+[project]
+name = "mtr-model-loopdet"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = [
+  "mtr-measure",
+  "torch==2.14.1",
+  "torchvision==0.29.1",
+  "numpy",
+  "pyyaml",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }

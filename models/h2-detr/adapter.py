@@ -30,14 +30,14 @@ from mtr_measure import device, weights_dir
 from mtr_measure.predictions import Boxes
 
 REPO_URL = "https://github.com/Intellindust-AI-Lab/H2-DETR.git"
-COMMIT = "decdc730f7b0a711d5f36fcd1bb0b4713b73b694"
+COMMIT = "0af665f02bd635c6d4bf2408c42531d626a71bf0"
 # The README's model zoo links its checkpoints here, in one of the authors' own repository.
 RELEASE = "https://github.com/capsule2077/H2-DETR/releases/download/v1"
 WEIGHTS = weights_dir("h2-detr")
 REPO = WEIGHTS / "H2-DETR"
 
 TASK = "object-detection"
-SIZES = ["s", "m", "l", "x"]
+SIZES = ["n", "s", "m", "l", "x"]
 PRECISIONS = ["fp32"]
 INPUT = {s: "640x640" for s in SIZES}
 ONNXRUNTIME = {"status": "runs-as-is"}

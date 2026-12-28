@@ -1,0 +1,22 @@
+# The model's uv environment. U²-Net has no package: the adapter runs a pinned checkout of the repository. These are
+# what its test scripts import. Its README pins numpy 1.15.2 and scikit-image 0.14.0, which no longer install on a
+# supported Python, so this pins current ones; fixes/README.md says what that changes and how the adapter undoes it.
+[project]
+name = "mtr-model-u2-net"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+  "mtr-measure",
+  "torch==2.14.1",
+  "torchvision==0.29.1",
+  "numpy",
+  "scikit-image",
+  "matplotlib",
+  "gdown",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }
