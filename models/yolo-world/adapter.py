@@ -9,12 +9,18 @@ the same 80 names, and load() refuses a file that holds others.
 
 For COCO, eval_predict() uses model.val()'s settings: conf 0.001, up to 300 detections, multi-label NMS.
 
+Its ONNX Runtime row on the CPU is the docs' ONNX integration, which their YOLO-World page lists for the v2 files:
+`model.export(format="onnx")` with the export's defaults (a static 640x640 input, onnxslim), then `YOLO("<name>.onnx")`
+called like the .pt model, which runs ONNX Runtime with the CPU provider on a CPU (ultralytics/nn/backends/onnx.py). The
+export writes the 80 names' embeddings into the file. A static model is letterboxed to the full 640x640.
+
 Ultralytics sends usage events when its `sync` setting is on. The adapter keeps its settings in the model's weights
 directory and turns sync off, so nothing leaves this machine. It also turns Ultralytics' auto-install off
 (YOLO_AUTOINSTALL), so a missing package fails the run instead of changing the environment.
 """
 
 import os
+from pathlib import Path
 
 import torch
 
@@ -29,7 +35,7 @@ from ultralytics.utils import ROOT, SETTINGS, YAML  # noqa: E402
 
 SETTINGS.update({"sync": False})
 
-from ultralytics import YOLOWorld  # noqa: E402
+from ultralytics import YOLO, YOLOWorld  # noqa: E402
 from ultralytics.models.yolo.detect import DetectionPredictor  # noqa: E402
 from ultralytics.utils import nms, ops  # noqa: E402
 
@@ -39,6 +45,8 @@ PRECISIONS = ["fp16", "fp32"]
 PACKAGE = "ultralytics"
 IMGSZ = 640
 STRIDE = 32
+ONNXRUNTIME = {"status": "runs-as-is", "input": f"{IMGSZ}x{IMGSZ}"}
+ONNX_EXPORT = {"format": "onnx", "imgsz": IMGSZ}
 # Ultralytics names the first GPU 0 and the CPU "cpu".
 DEVICE = 0 if device() == "cuda" else "cpu"
 
@@ -65,9 +73,30 @@ def load(size, precision):
     return {"model": model, "quantize": 16 if precision == "fp16" else 32}
 
 
+def onnx_file(size, out):
+    link = out / f"yolov8{size}-worldv2.pt"
+    link.symlink_to(weight_files(size)[0])
+    onnx = Path(YOLOWorld(str(link)).export(**ONNX_EXPORT))
+    return {"onnx": onnx, "exporter": f"{PACKAGE} YOLOWorld.export", "args": [f"{k}={v}" for k, v in ONNX_EXPORT.items()]}
+
+
+def load_onnx(size, onnx):
+    return {"model": YOLO(str(onnx), task="detect")}
+
+
+def onnx_session(m):
+    # AutoBackend makes the session on the first call (ultralytics/nn/backends/onnx.py).
+    return m["model"].predictor.model.session
+
+
+def precision_args(m):
+    # An ONNX file's precision was set when it was made, and the docs call it with no precision argument.
+    return {"quantize": m["quantize"]} if "quantize" in m else {}
+
+
 @torch.inference_mode()
 def predict(m, x):
-    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, quantize=m["quantize"], verbose=False)[0]
+    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, verbose=False, **precision_args(m))[0]
 
 
 def phase_times(m, out):
@@ -91,8 +120,8 @@ class ValNMSPredictor(DetectionPredictor):
 @torch.inference_mode()
 def eval_predict(m, x):
     # model.val() on COCO: conf 0.001, up to 300 detections, multi-label NMS (DetectionValidator.postprocess).
-    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, quantize=m["quantize"], conf=0.001, max_det=300, verbose=False,
-                              predictor=ValNMSPredictor)[0]
+    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, conf=0.001, max_det=300, verbose=False,
+                              predictor=ValNMSPredictor, **precision_args(m))[0]
 
 
 def to_prediction(m, x, out):
