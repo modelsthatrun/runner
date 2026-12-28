@@ -9,6 +9,12 @@ the same 80 names, and load() refuses a file that holds others.
 
 For COCO, eval_predict() uses model.val()'s settings: conf 0.001, up to 300 detections, multi-label NMS.
 
+The TensorRT row is the docs' TensorRT integration, which their YOLO-World page lists for the v2 files:
+`model.export(format="engine")` with quantize=16, then `YOLO("<name>.engine")` called like the .pt model. The export
+writes the ONNX file and builds the engine itself with TensorRT's Python API (ultralytics/utils/export/engine.py,
+onnx2engine): the FP16 flag, a static 640x640 input, TensorRT's own workspace. A static engine is letterboxed to the full
+640x640, and holds the 80 names' embeddings as the ONNX file does.
+
 Its ONNX Runtime row on the CPU is the docs' ONNX integration, which their YOLO-World page lists for the v2 files:
 `model.export(format="onnx")` with the export's defaults (a static 640x640 input, onnxslim), then `YOLO("<name>.onnx")`
 called like the .pt model, which runs ONNX Runtime with the CPU provider on a CPU (ultralytics/nn/backends/onnx.py). The
@@ -45,6 +51,8 @@ PRECISIONS = ["fp16", "fp32"]
 PACKAGE = "ultralytics"
 IMGSZ = 640
 STRIDE = 32
+TENSORRT = {"precision": "fp16", "builder": {"fp16": True}, "status": "runs-as-is", "input": f"{IMGSZ}x{IMGSZ}"}
+ENGINE_EXPORT = {"format": "engine", "quantize": 16, "imgsz": IMGSZ, "device": 0}
 ONNXRUNTIME = {"status": "runs-as-is", "input": f"{IMGSZ}x{IMGSZ}"}
 ONNX_EXPORT = {"format": "onnx", "imgsz": IMGSZ}
 # Ultralytics names the first GPU 0 and the CPU "cpu".
@@ -73,6 +81,25 @@ def load(size, precision):
     return {"model": model, "quantize": 16 if precision == "fp16" else 32}
 
 
+def export_engine(size, out):
+    link = out / f"yolov8{size}-worldv2.pt"
+    link.symlink_to(weight_files(size)[0])
+    engine = Path(YOLOWorld(str(link)).export(**ENGINE_EXPORT))
+    return {"engine": engine, "onnx": engine.with_suffix(".onnx"), "exporter": f"{PACKAGE} YOLOWorld.export",
+            "args": [f"{k}={v}" for k, v in ENGINE_EXPORT.items()],
+            "builder": {"input": f"1x3x{IMGSZ}x{IMGSZ}, static", "workspace": "TensorRT's default"}}
+
+
+def load_engine(size, engine):
+    # The engine file carries Ultralytics' metadata (names, stride, image size) ahead of TensorRT's plan.
+    return {"model": YOLO(str(engine), task="detect"), "engine": True}
+
+
+def engine_device(m):
+    # A TensorRT engine runs on the GPU; the .pt model and the ONNX file on the tool's device.
+    return 0 if m.get("engine") else DEVICE
+
+
 def onnx_file(size, out):
     link = out / f"yolov8{size}-worldv2.pt"
     link.symlink_to(weight_files(size)[0])
@@ -90,13 +117,13 @@ def onnx_session(m):
 
 
 def precision_args(m):
-    # An ONNX file's precision was set when it was made, and the docs call it with no precision argument.
+    # An engine's or an ONNX file's precision was set when it was made, and the docs call it with no precision argument.
     return {"quantize": m["quantize"]} if "quantize" in m else {}
 
 
 @torch.inference_mode()
 def predict(m, x):
-    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, verbose=False, **precision_args(m))[0]
+    return m["model"].predict(x, imgsz=IMGSZ, device=engine_device(m), verbose=False, **precision_args(m))[0]
 
 
 def phase_times(m, out):
@@ -120,7 +147,7 @@ class ValNMSPredictor(DetectionPredictor):
 @torch.inference_mode()
 def eval_predict(m, x):
     # model.val() on COCO: conf 0.001, up to 300 detections, multi-label NMS (DetectionValidator.postprocess).
-    return m["model"].predict(x, imgsz=IMGSZ, device=DEVICE, conf=0.001, max_det=300, verbose=False,
+    return m["model"].predict(x, imgsz=IMGSZ, device=engine_device(m), conf=0.001, max_det=300, verbose=False,
                               predictor=ValNMSPredictor, **precision_args(m))[0]
 
 
