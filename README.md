@@ -102,8 +102,8 @@ Results land in `models/<id>/runs/<size>.json`, with `<size>.times.json` (every 
 
 | Task | Models (sizes) |
 |---|---|
-| **Object detection** | `rf-detr` (4) · `yolo26` (5) · `yolo12` (5) · `yolo11` (5) · `yolov10` (6) · `yolov9` (5) · `yolov8` (5) · `yolov5u` (5) · `d-fine` (9) · `deimv2` (4) · `rt-detrv4` (4) · `rt-detrv2` (5) · `rt-detr` (8) · `deim` (5) · `yolox` (6) · `gtr` (4) · `h2-detr` (5) · `loopdet` (4) · `grounding-dino` (2) · `mm-grounding-dino` (3) · `llmdet` (3) · `owlv2` (2) · `omdet-turbo` (1) · `yolo-world` (4) |
-| **Instance segmentation** | `rf-detr-seg` (6) · `yolo26-seg` (5) · `yolo11-seg` (5) · `yolov8-seg` (5) · `gtr-seg` (4) · `h2-detr-seg` (4) · `loopseg` (4) · `sparrow` (3) · `eomt` (2) · `mask2former` (4) · `oneformer` (1) |
+| **Object detection** | `rf-detr` (4) · `yolo26` (5) · `yolov13` (4) · `yolo12` (5) · `yolo11` (5) · `yolov10` (6) · `yolov9` (5) · `yolov8` (5) · `yolov7` (7) · `yolov5u` (5) · `d-fine` (9) · `deimv2` (4) · `rt-detrv4` (4) · `rt-detrv2` (5) · `rt-detr` (8) · `lt-detr` (3) · `deim` (5) · `yolox` (6) · `gtr` (4) · `h2-detr` (5) · `loopdet` (4) · `grounding-dino` (2) · `mm-grounding-dino` (3) · `llmdet` (3) · `owlv2` (2) · `omdet-turbo` (1) · `yolo-world` (4) |
+| **Instance segmentation** | `rf-detr-seg` (6) · `yolo26-seg` (5) · `yolo11-seg` (5) · `yolov8-seg` (5) · `gtr-seg` (4) · `h2-detr-seg` (4) · `loopseg` (4) · `sparrow` (3) · `lt-detr-seg` (4) · `eomt` (2) · `mask2former` (4) · `oneformer` (1) |
 | **Image matting** | `birefnet` (6) · `ben2` (1) · `ben3` (1) · `u2-net` (3) |
 | **Depth estimation** | `moge-3` (2) · `moge-2` (3) · `depth-pro-2` (4) · `depth-anything-v2` (3) · `depth-anything-v2-metric` (6) · `depth-anything-3` (2) · `depth-anything-3-mono` (1) · `depth-anything-3-metric` (1) · `yolo26-depth` (5) |
 | **Pose estimation** | `yolo26-pose` (5) · `yolo11-pose` (5) · `yolov8-pose` (5) · `gtr-pose` (4) · `looppose` (4) · `rf-detr-keypoint` (1) · `detrpose` (5) |
@@ -122,7 +122,7 @@ Results land in `models/<id>/runs/<size>.json`, with `<size>.times.json` (every 
 
 > [!IMPORTANT]
 > **Driver.** Each model's environment is built for one CUDA version, and the driver must support it.
-> - Most models use CUDA 13.0, which needs **driver 580 or newer**. A few use CUDA 12.8 (driver 570) or 12.4 (driver 550).
+> - Most models use CUDA 13.0, which needs **driver 580 or newer**. A few use CUDA 12.8 (driver 570), 12.4 (driver 550) or 12.1 (driver 530).
 > - `./mtr doctor` and `./mtr models` show what your driver can run. A model it can't run stops before anything downloads.
 >
 > **Disk.** The first check of a model downloads its environment.

@@ -1,0 +1,38 @@
+# The model's uv environment. Pin the official package and torch at the versions you run,
+# and commit uv.lock next to this file, so the run can be repeated.
+[project]
+name = "mtr-model-yolov7"  # mtr-model-<id>
+version = "0.0.0"
+requires-python = ">=3.11,<3.12"
+# YOLOv7 has no package: these are what detect.py imports, within the repository's requirements.txt. numpy stays below
+# 1.24, as that file asks. torch stays below 2.6, whose torch.load() refuses the released files by default, because they
+# hold whole pickled modules.
+dependencies = [
+  "mtr-measure",
+  "torch==2.1.2",
+  "torchvision==0.16.2",
+  "numpy==1.23.5",
+  "opencv-python-headless",
+  "matplotlib",
+  "pandas",
+  "pyyaml",
+  "requests",
+  "scipy",
+  "seaborn",
+  "tqdm",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }
+
+[dependency-groups]
+# ONNX Runtime rows on the CPU (docs/protocol.md, "CPU rows"), installed only for `--runtime onnxruntime-cpu`: what
+# export.py's ONNX export (onnx, onnxsim) and the README's ONNX notebook (onnxruntime) import.
+onnxruntime = [
+  "onnxruntime==1.31.1",
+  "onnx",
+  "onnxsim",
+]

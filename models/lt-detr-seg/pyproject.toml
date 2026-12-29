@@ -1,0 +1,42 @@
+# The model's uv environment. Pin the official package and torch at the versions you run,
+# and commit uv.lock next to this file, so the run can be repeated.
+[project]
+name = "mtr-model-lt-detr-seg"  # mtr-model-<id>
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = [
+  "mtr-measure",
+  "lightly-train==0.18.2",
+  "torch==2.14.1",
+  "torchvision==0.29.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mtr-measure = { path = "../../tools/measure", editable = true }
+tensorrt-cu13-libs = { index = "nvidia" }
+tensorrt-cu13-bindings = { index = "nvidia" }
+
+[dependency-groups]
+# ONNX Runtime rows on the CPU (docs/protocol.md, "CPU rows"), installed only for `--runtime onnxruntime-cpu`: the
+# extras the export notebook installs, lightly-train[onnx,onnxruntime,onnxslim].
+onnxruntime = [
+  "lightly-train[onnx,onnxruntime,onnxslim]==0.18.2",
+  "onnxruntime==1.31.1; python_version >= '3.11'",
+]
+# TensorRT rows (docs/protocol.md, "Runtimes"), installed only for `--runtime tensorrt`. export_tensorrt() writes the
+# ONNX file first, with the same extras. TensorRT is NVIDIA's proprietary SDK, under the license in its package.
+tensorrt = [
+  "lightly-train[onnx,onnxruntime,onnxslim]==0.18.2",
+  "onnxruntime==1.31.1; python_version >= '3.11'",
+  "tensorrt-cu13==10.16.1.11",
+  "tensorrt-cu13-libs==10.16.1.11",
+  "tensorrt-cu13-bindings==10.16.1.11",
+]
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+explicit = true
